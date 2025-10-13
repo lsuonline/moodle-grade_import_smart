@@ -156,7 +156,5 @@ function smart_is_keypadid($s) {
 // digit number that starts with 89 to pass.
 function smart_is_89_number($s) {
 
-    $is = preg_match('/^89\d{9}$/', $s);
-
-    return !$is;
+    return preg_match('/^89\d{9}$/', $s);
 }
