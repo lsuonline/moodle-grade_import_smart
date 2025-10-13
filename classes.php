@@ -42,7 +42,7 @@ abstract class SmartFileBase {
     protected $courseid;
 
     // Maps moodle userids to grades.
-    private $moodleidstogrades = array();
+    protected $moodleidstogrades = array();
 
     // Set file name and get file contents in constructor. Also set localized file type name.
     // Note: Maple uses a different constructor.
