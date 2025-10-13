@@ -8,7 +8,7 @@ grades into their gradebook.
 Visit [Smart File Importer's Github page][smart_file] to either download
 a package or clone the git repository.
 
-[smart_file]: https://github.com/lsuits/smart-importer
+[smart_file]: https://github.com/lsuonline/moodle-grade_import_smart
 
 ## Installation
 
@@ -22,7 +22,7 @@ Contributions of any form are welcome. Github pull requests are preferred.
 File any bugs, improvements, or feature requests in our [issue
 tracker][issues].
 
-[issues]: https://github.com/lsuits/smart-importer/issues
+[issues]: https://github.com/lsuonline/moodle-grade_import_smart/issues
 
 ## License
 
