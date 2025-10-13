@@ -573,9 +573,92 @@ class SmartFileKeypadidCSV extends SmartFileBase {
             $this->ids_to_grades[$fields[0]] = $fields[1];
         }
     }
-
 }
 
+// Grade file with comma-separated values keyed with 89 numbers.
+// 891234567,89.02
+// 891234568,91
+class SmartFile89NumberCSV extends SmartFileBase {
+    protected $field = 'school_id';
+
+    public static function validate_line($line) {
+        // Remove UTF-8 BOM if present.
+        if (strpos($line, "\xef\xbb\xbf") === 0) {
+            $line = substr($line, 3);
+        }
+
+        $fields = array_map('trim', explode(',', $line));
+
+        if (count($fields) < 2) {
+            return false;
+        }
+
+        return smart_is_89_number($fields[0]) && smart_is_grade($fields[1]) && count($fields) == 2;
+    }
+
+    public function extract_data() {
+        foreach ($this->filecontents as $line) {
+            $fields = explode(',', $line);
+            $this->ids_to_grades[trim($fields[0])] = trim($fields[1]);
+        }
+    }
+
+    public function get_89_users($roleids, $context) {
+        global $DB;
+
+        $strings = function($id) {
+            return "'$id'";
+        };
+        $roleusers = array();
+
+        foreach ($roleids as $roleid) {
+            $roleusers = $roleusers + get_role_users($roleid, $context, false);
+        }
+
+        $roleuserids = implode(',', array_keys($roleusers));
+
+        $schoolids = array_keys($this->ids_to_grades);
+        $keys = implode(',', array_map($strings, $schoolids));
+
+        $sql = 'SELECT u.*, s.school_id
+            FROM {user} u
+            JOIN {enrol_wds_students} s ON u.id = s.userid
+            WHERE s.school_id IN (' . $keys . ')
+              AND u.id IN (' . $roleuserids . ')';
+
+        return $DB->get_records_sql($sql);
+    }
+
+    public function convert_ids() {
+        global $CFG;
+
+        $roleids = explode(',', $CFG->gradebookroles);
+        $context = context_course::instance($this->courseid);
+        $users = $this->get_89_users($roleids, $context);
+
+        $moodleidstofield = array();
+        foreach ($users as $k => $v) {
+            $field = $this->get_field();
+            $moodleidstofield[$k] = $v->$field;
+        }
+
+        $idsonly = array_keys($this->ids_to_grades);
+
+        foreach ($moodleidstofield as $k => $v) {
+            $found = array_search($v, $idsonly);
+
+            if ($found !== false) {
+                $this->moodleidstogrades[$k] = $this->ids_to_grades[$idsonly[$found]];
+            }
+        }
+
+        foreach ($this->ids_to_grades as $id => $grade) {
+            if (!in_array($id, $moodleidstofield)) {
+                $this->bad_ids[] = $id;
+            }
+        }
+    }
+}
 
 // Grade file with tabbed or spaced values keyed with keypadid.
 // 170E98  30.

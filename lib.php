@@ -24,6 +24,10 @@ function smart_autodiscover_filetype($file) {
     $lines = smart_split_file($file);
     $line = $lines[0];
 
+    if (SmartFile89NumberCSV::validate_line($line)) {
+        return new SmartFile89NumberCSV($file);
+    }
+
     if (SmartFileKeypadidCSV::validate_line($line)) {
         return new SmartFileKeypadidCSV($file);
     }
@@ -146,4 +150,13 @@ function smart_is_pawsid($s) {
 
 function smart_is_keypadid($s) {
     return preg_match('/^[A-Z0-9]{6}$/', $s);
+}
+
+// Checks whether or not a string is a valid 89 number. It must be a nine digit
+// digit number that starts with 89 to pass.
+function smart_is_89_number($s) {
+
+    $is = preg_match('/^89\d{9}$/', $s);
+
+    return !$is;
 }
