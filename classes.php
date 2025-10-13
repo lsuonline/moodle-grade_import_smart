@@ -582,11 +582,6 @@ class SmartFile89NumberCSV extends SmartFileBase {
     protected $field = 'school_id';
 
     public static function validate_line($line) {
-        // Remove UTF-8 BOM if present.
-        if (strpos($line, "\xef\xbb\xbf") === 0) {
-            $line = substr($line, 3);
-        }
-
         $fields = array_map('trim', explode(',', $line));
 
         if (count($fields) < 2) {

@@ -21,6 +21,11 @@ require_once('classes.php');
 // Reads the first line in a file and tries to figure out what kind of grade
 // file it is. A new object of the appropriate grade file type is returned.
 function smart_autodiscover_filetype($file) {
+    // Remove UTF-8 BOM if present.
+    if (strpos($file, "\xef\xbb\xbf") === 0) {
+        $file = substr($file, 3);
+    }
+
     $lines = smart_split_file($file);
     $line = $lines[0];
 
