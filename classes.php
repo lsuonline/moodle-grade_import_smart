@@ -218,7 +218,10 @@ abstract class SmartFileBase {
 
         foreach ($this->filecontents as $line) {
             if (!$this->validate_line($line)) {
-                $this->bad_lines[$linecount] = $line;
+
+                if ($line != '') {
+                    $this->bad_lines[$linecount] = $line;
+                }
 
                 unset($this->filecontents[$linecount - 1]);
             }
@@ -438,10 +441,10 @@ class SmartFileTabLongLsuid extends SmartFileBase {
      * @return bool True if the line is valid, false otherwise.
      */
     public static function validate_line($line) {
-        $tabs = explode("\t", $line);
+        $tabs = array_map('trim', explode("\t", $line));
         $n = count($tabs);
 
-        return smart_is_lsuid2($tabs[0]) && smart_is_grade($tabs[$n - 1]) && $n > 2;
+        return smart_is_lsuid2($tabs[0]) && smart_is_grade(trim(end($tabs))) && $n > 2;
     }
 
     /**
@@ -508,7 +511,7 @@ class SmartFileTabLongPawsid extends SmartFileBase {
         $tabs = explode("\t", $line);
         $n = count($tabs);
 
-        return smart_is_email($tabs[0]) && smart_is_grade($tabs[$n - 1]) && $n > 2;
+        return smart_is_email($tabs[0]) && smart_is_grade(trim(end($tabs))) && $n > 2;
     }
 
     /**
@@ -638,7 +641,7 @@ class SmartFileCommaLongLsuid extends SmartFileBase {
         $commas = explode(',', $line);
         $n = count($commas);
 
-        return smart_is_lsuid2($commas[0]) && smart_is_grade($commas[$n - 1]) && $n > 2;
+        return smart_is_lsuid2($commas[0]) && smart_is_grade(trim(end($commas))) && $n > 2;
     }
 
     /**
@@ -942,6 +945,127 @@ class SmartFile89NumberCSV extends SmartFileBase {
         }
     }
 }
+
+/**
+ * Handles Scantron fixed-width grade files.
+ * Format: NNN 89NNNNNNN ... 071.43
+ */
+class SmartFileScantron extends SmartFileBase {
+    /** @var string The user profile field to match against. */
+    protected $field = 'school_id';
+
+    /**
+     * Validates a single line of the file.
+     *
+     * @param string $line The line to validate.
+     * @return bool True if the line is valid, false otherwise.
+     */
+    public static function validate_line($line) {
+        $fields = preg_split('/\s+/', trim($line));
+
+        if (count($fields) < 2) {
+            return false;
+        }
+
+        // Check for Scantron format indicators.
+        if (!preg_match('/^\d{3}$/', $fields[0])) {
+            return false;
+        }
+
+        if (!smart_is_89_number($fields[1])) {
+            return false;
+        }
+
+        if (!smart_is_grade(end($fields))) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Extracts data from the file.
+     */
+    public function extract_data() {
+        foreach ($this->filecontents as $line) {
+            $fields = preg_split('/\s+/', trim($line));
+            $this->ids_to_grades[$fields[1]] = end($fields);
+        }
+    }
+
+    /**
+     * Gets users with 89 numbers from the course.
+     *
+     * @param array $roleids An array of role IDs to include.
+     * @param stdClass $context The course context.
+     * @return array An array of user objects.
+     */
+    public function get_89_users($roleids, $context) {
+        global $DB;
+
+        $strings = function($id) {
+            return "'$id'";
+        };
+        $roleusers = array();
+
+        foreach ($roleids as $roleid) {
+            $roleusers = $roleusers + get_role_users($roleid, $context, false);
+        }
+
+        if (empty($roleusers)) {
+            return [];
+        }
+        $roleuserids = implode(',', array_keys($roleusers));
+
+        $schoolids = array_keys($this->ids_to_grades);
+        if (empty($schoolids)) {
+            return [];
+        }
+        $keys = implode(',', array_map($strings, $schoolids));
+
+        $sql = 'SELECT u.*, s.school_id
+            FROM {user} u
+            JOIN {enrol_wds_students} s ON u.id = s.userid
+            WHERE s.school_id IN (' . $keys . ')
+              AND u.id IN (' . $roleuserids . ')';
+
+        return $DB->get_records_sql($sql);
+    }
+
+    /**
+     * Takes $ids_to_grades and fills $moodleidstogrades.
+     */
+    public function convert_ids() {
+        global $CFG;
+
+        $roleids = explode(',', $CFG->gradebookroles);
+        $context = context_course::instance($this->courseid);
+        $users = $this->get_89_users($roleids, $context);
+
+        $moodleidstofield = array();
+        foreach ($users as $k => $v) {
+            $field = $this->get_field();
+            $moodleidstofield[$k] = $v->$field;
+        }
+
+        $idsonly = array_keys($this->ids_to_grades);
+
+        foreach ($moodleidstofield as $k => $v) {
+            $found = array_search($v, $idsonly);
+
+            if ($found !== false) {
+                $this->moodleidstogrades[$k] = $this->ids_to_grades[$idsonly[$found]];
+            }
+        }
+
+        foreach ($this->ids_to_grades as $id => $grade) {
+            if (!in_array($id, $moodleidstofield)) {
+                $this->bad_ids[] = $id;
+            }
+        }
+    }
+}
+
 
 /**
  * Handles grade files with tabbed or spaced values keyed with keypadid.

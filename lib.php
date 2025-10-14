@@ -43,6 +43,10 @@ function smart_autodiscover_filetype($file) {
     $lines = smart_split_file($file);
     $line = $lines[0];
 
+    if (SmartFileScantron::validate_line($line)) {
+        return new SmartFileScantron($file);
+    }
+
     if (SmartFile89NumberCSV::validate_line($line)) {
         return new SmartFile89NumberCSV($file);
     }
@@ -57,10 +61,6 @@ function smart_autodiscover_filetype($file) {
 
     if (SmartFileFixed::validate_line($line)) {
         return new SmartFileFixed($file);
-    }
-
-    if (SmartFileInsane::validate_line($line)) {
-        return new SmartFileInsane($file);
     }
 
     if (SmartFileCommaLongLsuid::validate_line($line)) {
@@ -87,6 +87,10 @@ function smart_autodiscover_filetype($file) {
         return new SmartFileCSVLsuid($file);
     }
 
+    if (SmartFileInsane::validate_line($line)) {
+        return new SmartFileInsane($file);
+    }
+
     if (SmartFileMEC::validate_line($line)) {
         return new SmartFileMEC($file);
     }
@@ -99,16 +103,16 @@ function smart_autodiscover_filetype($file) {
         return new SmartFileAnonymous($file);
     }
 
-    if (count($lines) >= 1 && SmartFileEmail::validate_line($lines[0])) {
-        return new SmartFileEmail($file);
-    }
-
     if (count($lines) >= 2 && SmartFileTurning::validate_line($lines[1])) {
         return new SmartFileTurning($file);
     }
 
     if (SmartFileCSVPawsid::validate_line($line)) {
         return new SmartFileCSVPawsid($file);
+    }
+
+    if (count($lines) >= 1 && SmartFileEmail::validate_line($lines[0])) {
+        return new SmartFileEmail($file);
     }
 
     if (count($lines) >= 3 && SmartFileMaple::validate_line($lines[2])) {
